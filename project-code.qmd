@@ -13,3 +13,36 @@ country_lyrics <- read_csv("https://github.com/rfordatascience/tidytuesday/raw/r
 
 view(country_lyrics)
 ```
+
+## Data Cleaning
+
+```{r}
+
+#Checking for missing values
+country_lyrics |>
+  summarise(across(everything(), ~sum(is.na(.))))
+#missing vaules under featuring - NA if no feature
+#2 missing vlaues under producer
+
+
+#checking for duplicates
+country_lyrics |>
+  count(song, artist) |>
+  filter(n > 1)
+#There aren't any
+
+
+
+#Creating new dataset
+#Creates a TRUE/FALSE variable showing if a song has a featured artist based on missing values (NA)
+country_clean <- country_lyrics |>
+  mutate(
+    has_feature = !is.na(featuring)
+  )
+
+country_clean |>
+  count(has_feature)
+
+
+
+```
