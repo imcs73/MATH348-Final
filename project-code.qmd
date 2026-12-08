@@ -27,8 +27,8 @@ top_producers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidy
 #Checking for missing values
 country_lyrics |>
   summarise(across(everything(), ~sum(is.na(.))))
-#missing vaules under featuring - NA if no feature
-#2 missing vlaues under producer
+#missing values under featuring - NA if no feature
+#2 missing values under producer
 
 
 #checking for duplicates
@@ -50,5 +50,26 @@ country_clean |>
   count(has_feature)
 
 
+
+```
+
+Creating variables
+
+```{r}
+
+#Variable that counts songwriters
+country_clean|>
+  select(song, writers)|>
+  head(10)
+#songwriters are separated by commas
+
+
+country_clean<-country_clean|>
+  mutate(num_writers = str_count(writers, ",")+1) #counts commas plus one in writers column
+
+#checking new variable 
+country_clean|>
+  select(song, writers, num_writers)|>
+  head(10)
 
 ```
