@@ -4,7 +4,6 @@ format: typst
 editor: visual
 ---
 
-<<<<<<< HEAD
 ## Quarto
 
 ```{r}
@@ -17,16 +16,8 @@ top_all_writers = read_csv("https://raw.githubusercontent.com/rfordatascience/ti
 top_primary_writers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/top_primary_writers.csv")
 top_producers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/top_producers.csv")
 
-=======
-## Getting the Data
 
-```{r}
-library(tidyverse)
 
-country_lyrics <- read_csv("https://github.com/rfordatascience/tidytuesday/raw/refs/heads/main/data/2026/2026-08-25/country_lyrics.csv")
-
-view(country_lyrics)
->>>>>>> 8b769ad67287cc5f869496f825ee194e13c46352
 ```
 
 ## Data Cleaning
@@ -36,8 +27,8 @@ view(country_lyrics)
 #Checking for missing values
 country_lyrics |>
   summarise(across(everything(), ~sum(is.na(.))))
-#missing vaules under featuring - NA if no feature
-#2 missing vlaues under producer
+#missing values under featuring - NA if no feature
+#2 missing values under producer
 
 
 #checking for duplicates
@@ -59,5 +50,26 @@ country_clean |>
   count(has_feature)
 
 
+
+```
+
+Creating variables
+
+```{r}
+
+#Variable that counts songwriters
+country_clean|>
+  select(song, writers)|>
+  head(10)
+#songwriters are separated by commas
+
+
+country_clean<-country_clean|>
+  mutate(num_writers = str_count(writers, ",")+1) #counts commas plus one in writers column
+
+#checking new variable 
+country_clean|>
+  select(song, writers, num_writers)|>
+  head(10)
 
 ```
