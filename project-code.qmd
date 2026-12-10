@@ -1,5 +1,5 @@
 ---
-title: "Country Music Data Cleaning"
+title: "Country Music Data Cleaning and Exploratory Data Analysis"
 format: typst
 editor: visual
 ---
@@ -12,14 +12,27 @@ library(tidyverse)
 library(tidymodels)
 library(tidytext)
 
-#Load TudyTuesday datasets
+#Load TidyTuesday datasets
 
 country_lyrics = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/country_lyrics.csv")
 top_all_writers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/top_all_writers.csv")
 top_primary_writers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/top_primary_writers.csv")
 top_producers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/top_producers.csv")
 
+#Load Billboard country chart rankings
+country_charts <- read_csv("Country_Charts.csv")
 
+# Look at the first 10 songs
+country_charts |>
+  head(10)
+
+# Check the years included
+country_charts |>
+  count(Year)
+
+# Check the ranking values
+country_charts |>
+  count(`No.`, sort = TRUE)
 
 ```
 
@@ -114,6 +127,139 @@ title_words_clean <- title_words|>
 
 #Check the cleaned words
 head(title_words_clean, 15)
+
+```
+
+### Preparing Datasets for Joining
+
+### Clean Song Titles and Artist Names
+
+```{r}
+#Look at Billboard song titles and artists
+country_charts |>
+  select(Title, Artist, Year, `No.`) |>
+  head(15)
+
+#Look at the original song titles and artists
+country_clean |>
+  select(song, artist, entered_top_30_in) |>
+  head(15)
+
+#Clean song titles in original dataset
+country_clean <- country_clean |>
+  mutate(
+    song_match = str_to_lower(song),
+    song_match = str_remove_all(song_match, "[[:punct:]]"),
+    song_match = str_squish(song_match)
+  )
+
+#Cleaning artist names in og dataset
+country_clean <- country_clean |>
+  mutate(
+    artist_match = str_to_lower(artist),
+    artist_match = str_remove_all(artist_match, "[[:punct:]]"),
+    artist_match = str_squish(artist_match)
+  )
+
+#Clean song titles in Billboard dataset
+country_charts <- country_charts |>
+  mutate(
+    song_match = str_to_lower(Title),
+    song_match = str_remove_all(song_match, "[[:punct:]]"),
+    song_match = str_squish(song_match)
+  )
+
+#Cleaning artist names in Billboard dataset
+country_charts <- country_charts |>
+  mutate(
+    artist_match = str_to_lower(Artist),
+    artist_match = str_remove_all(artist_match, "[[:punct:]]"),
+    artist_match = str_squish(artist_match)
+  )
+
+
+```
+
+####Match Songs between Datasets
+
+```{r}
+##Checking how many songs match
+#Matching titles
+matching_songs <- country_clean|>
+  inner_join(country_charts,by=c("song_match", "artist_match"))
+
+#Matching rows
+nrow(matching_songs)
+
+#Looking at matches
+matching_songs|>
+  select(song, artist, Title, Artist, Year, `No.`)|>
+  head(15)
+
+#Count how many different songs matched
+matching_songs|>
+  distinct(song,artist)|>
+  nrow()
+
+#from results 402 out of 484 songs matched by both title and artist
+
+```
+
+### Check Repeated Songs
+
+```{r}
+#Want to check the repeated songs
+#Finding songs that matched more than once
+matching_songs|>
+  count(song,artist)|>
+  filter(n>1)|>
+  arrange(desc(n))
+
+#Looking at the chart rankings for repeated songs:
+matching_songs|>
+  group_by(song, artist)|>
+  filter(n()>1)|>
+  select(song, artist, Year, `No.`)|>
+  arrange(song, Year)|>
+  print(n=30)
+#Why the matched dataset has extra rows -> the same songs appear on the annual charts in two different years
+
+```
+
+### Keep Best Annual Ranking
+
+```{r}
+#going to keep the best annual ranking for each song
+country_final<- matching_songs|>
+  group_by(song, artist)|>
+  slice_min(order_by = `No.`, n=1, with_ties = FALSE)|> #keeps row with smallest ranking num
+  ungroup() #removes grouping after
+
+dim(country_final)
+#chekcing for repeated songs:
+country_final|>
+  count(song,artist)|>
+  filter(n>1)
+#there aren't any!
+
+#renaming ranking column to understand better
+country_final<- country_final|>
+  rename(best_annual_rank = `No.`)
+
+
+#Looking at final rankings
+country_final|>
+  select(song, artist, Year, best_annual_rank)|>
+  head(15)
+```
+
+### Save Cleaned Dataset
+
+```{r}
+#Save cleaned dataset with newly created variables
+write_csv(country_clean, "country_clean.csv")
+#Save the matched dataset with Billboard rankings
+write_csv(country_final, "country_final.csv")
 
 ```
 
@@ -311,6 +457,7 @@ What graph shows:
 - 2018-2019: Drops beck to around 1.58
 
 ### Number of Songs per Year
+
 ```{r}
 # Count how many songs entered the Top 30 each year
 country_clean |>
@@ -322,14 +469,83 @@ country_clean |>
     x = "Year",
     y = "Number of Songs"
   )
-
 ```
 
+### Songwriter and Chart Rankings
 
-### Save Cleaned Dataset
 ```{r}
-# Save cleaned dataset with newly created variables
-write_csv(country_clean, "country_clean.csv")
+#Compare avg chart ranking by numver of songwriters
+country_final|>
+  group_by(num_writers)|>
+  summarise(
+    avg_rank= mean(best_annual_rank, na.rm= TRUE)
+  )|>
+  ggplot(aes(x=num_writers, y=avg_rank))+
+  geom_point()+
+  geom_line()+
+  labs(
+    title = "Avg Chart Ranking by # of Songwriters",
+    x= "Number of Songwriters",
+    y= "Avg Annua Chart Ranking"
+  )
 
 ```
 
+What graph shows:
+
+- songs with 1-5 writers have avg annual rankings around 35 to 46
+
+- Songs w 6 have and avg around 31 (not many songs here)
+
+- The song with 14 writers has an annual ranking around 72
+
+- There is not a obvious consistent relationship btwn number of songwriters and chart rannking
+
+- NOTE: lower numbers mean better rankings
+
+### Producer and Chart Rankings
+
+```{r}
+# Compare average chart ranking by number of producers
+country_final |>
+  filter(!is.na(num_producers)) |>
+  group_by(num_producers) |>
+  summarise(
+    avg_rank = mean(best_annual_rank, na.rm = TRUE)
+  ) |>
+  ggplot(aes(x = num_producers, y = avg_rank)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = "Average Chart Ranking by Number of Producers",
+    x = "Number of Producers",
+    y = "Average Annual Chart Ranking"
+  )
+
+```
+
+This graph shows that shongs with 1 or 2 producers tend to have a better avg annual chart ranking than songs with 3+.
+
+### Featured artists and chart rankings
+
+```{r}
+# Compare average chart ranking with and without featured artists
+country_final |>
+  group_by(has_feature) |>
+  summarise(
+    avg_rank = mean(best_annual_rank, na.rm = TRUE)
+  ) |>
+  ggplot(aes(x = has_feature, y = avg_rank)) +
+  geom_col() +
+  labs(
+    title = "Average Chart Ranking by Featured Artist",
+    x = "Has Featured Artist",
+    y = "Average Annual Chart Ranking"
+  )
+```
+
+The graph shows that songs with featured artists tend to have better avg annual chart rankings.
+
+- without feature (FALSE): avg ranking around 43-44
+
+- with feature (TRUE): avg ranking around 23
