@@ -49,8 +49,6 @@ country_lyrics |>
 
 ```{r}
 #Create variables for featured artists, writers, and producers
-
-
 country_clean<-country_lyrics|>
   mutate(
     has_feature = !is.na(featuring),
@@ -58,6 +56,22 @@ country_clean<-country_lyrics|>
     num_producers = str_count(producer, ",")+1
   )
 
+# Creating TRUE/FALSE variables for common title words
+country_clean <- country_clean |>
+  mutate(
+    title_love = str_detect(str_to_lower(song), "\\blove\\b"),
+    title_girl = str_detect(str_to_lower(song), "\\bgirl\\b"),
+    title_tonight = str_detect(str_to_lower(song), "\\btonight\\b"),
+    title_drunk = str_detect(str_to_lower(song), "\\bdrunk\\b")
+  )
+#Counting songs containing each title word
+country_clean|>
+  summarise(
+    love = sum(title_love),
+    girl = sum(title_girl),
+    tonight = sum(title_tonight),
+    drunk = sum(title_drunk)
+  )
 ```
 
 ### Check New Variables
@@ -74,6 +88,10 @@ country_clean|>
 #Number of songs by producer count
 country_clean|>
   count(num_producers)
+
+country_clean|>
+  select(song, title_love, title_girl, title_tonight, title_drunk)|>
+  head(15)
 
 ```
 
@@ -312,6 +330,6 @@ country_clean |>
 ```{r}
 # Save cleaned dataset with newly created variables
 write_csv(country_clean, "country_clean.csv")
-#note does not include title_words_clean
+
 ```
 
