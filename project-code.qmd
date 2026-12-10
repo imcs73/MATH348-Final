@@ -1,15 +1,18 @@
 ---
-title: "code"
+title: "Country Music Data Cleaning"
 format: typst
 editor: visual
 ---
 
-## Quarto
+## Getting the Data
 
 ```{r}
 library(tidytuesdayR)
 library(tidyverse)
 library(tidymodels)
+library(tidytext)
+
+#Load TudyTuesday datasets
 
 country_lyrics = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/country_lyrics.csv")
 top_all_writers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/top_all_writers.csv")
@@ -22,54 +25,293 @@ top_producers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidy
 
 ## Data Cleaning
 
+### Check for Missing Values and Duplicates
+
 ```{r}
 
-#Checking for missing values
+#Checking missing values in each column
 country_lyrics |>
   summarise(across(everything(), ~sum(is.na(.))))
+
 #missing values under featuring - NA if no feature
 #2 missing values under producer
 
 
-#checking for duplicates
+#Check for duplicate songs
 country_lyrics |>
   count(song, artist) |>
   filter(n > 1)
+
 #There aren't any
+```
+
+### Create New Variables
+
+```{r}
+#Create variables for featured artists, writers, and producers
 
 
-
-#Creating new dataset
-#Creates a TRUE/FALSE variable showing if a song has a featured artist based on missing values (NA)
-country_clean <- country_lyrics |>
+country_clean<-country_lyrics|>
   mutate(
-    has_feature = !is.na(featuring)
+    has_feature = !is.na(featuring),
+    num_writers = str_count(writers, ",")+1,    #counts commas plus one in writers column
+    num_producers = str_count(producer, ",")+1
   )
-
-country_clean |>
-  count(has_feature)
-
-
 
 ```
 
-Creating variables
+### Check New Variables
+
+```{r}
+#Number of songs with and without featured artists
+country_clean|>
+  count(has_feature)
+
+#Number of songs by songwriter count
+country_clean|>
+  count(num_writers)
+
+#Number of songs by producer count
+country_clean|>
+  count(num_producers)
+
+```
+
+### Separating Song Titles
+
+```{r}
+#Separate each song title into individual word
+title_words<- country_clean|>
+  select(song, artist, entered_top_30_in)|>
+  unnest_tokens(word, song) #unnest_tokens takes the words from song column and creates a new row for each word
+
+#Check the results
+head(title_words,15)
+
+#Remove common words from song titles
+title_words_clean <- title_words|>
+  anti_join(stop_words, by="word") 
+#stop words contains common words
+#anti_join keeps words form title_words that don't appear in the stop word data set
+
+#Check the cleaned words
+head(title_words_clean, 15)
+
+```
+
+## Exploratory Data Analysis
+
+### Most Common Words in Song Titles
 
 ```{r}
 
-#Variable that counts songwriters
-country_clean|>
-  select(song, writers)|>
-  head(10)
-#songwriters are separated by commas
+#Find most common words in song titles
+title_words_clean|>
+  count(word, sort=TRUE)|>
+  head(15)
 
-
-country_clean<-country_clean|>
-  mutate(num_writers = str_count(writers, ",")+1) #counts commas plus one in writers column
-
-#checking new variable 
-country_clean|>
-  select(song, writers, num_writers)|>
-  head(10)
+#Graph of the 15 most common words in song titles
+title_words_clean|>
+  count(word, sort=TRUE)|>#Counts how often each word appears
+  slice_head(n=15)|>#Keeps the 15 most common words
+  ggplot(aes(x=reorder(word,n), y=n))+
+  geom_col()+
+  coord_flip()+ #makes bars horizontal
+  labs(
+    title = "Most Common Words in Country Song Titles",
+    x = "Word",
+    y = "Number of Appearances"
+  )
 
 ```
+
+The graph shows the 15 most common words in country song titles from 2013-2019 after removing stop words.
+
+- "love" and "girl" appear most frequent, suggesting that relationships are a common topic in popular country songs.
+
+- "tonight", "drunk", and "bar" appear often too
+
+This gives an idea of themes in charting country songs, but doesn't necessarily mean the words lead to higher chart rankings.
+
+### Number of Songwriters per Song
+
+```{r}
+#Graph showing how many writers are credited per song
+country_clean|>
+  count(num_writers)|>
+  ggplot(aes(x=factor(num_writers), y=n))+
+  geom_col()+
+  labs(
+    title = "Number of Songwriters per Country Song",
+    x = "Number of Songwriters",
+    y = "Number of Songs"
+  )
+
+
+# Check the song with 14 credited writers
+country_clean |>
+  filter(num_writers == 14) |>
+  select(song, artist, writers, num_writers)|>
+  pull(writers)
+```
+
+What graph shows:
+
+- 3 songwriters is the most common (roughly 280 songs)
+
+- songs with 2 or 4 songwriters are the next most common
+
+- Very few have 1 or more than 5
+
+- There's one song with 14 songwriters
+
+### Number of Producers per Song
+
+```{r}
+#Graph showing the number of producers per song
+country_clean|>
+  count(num_producers)|>
+  filter(!is.na(num_producers))|>
+  ggplot(aes(x=factor(num_producers), y=n))+
+  geom_col()+
+  labs(
+    title = "Number of Producers per Country Song",
+    x = "Number of Producers",
+    y = "Number of Songs"
+  )
+
+
+```
+
+What graph tells us about producers credited on country songs from 2013-2019:
+
+- 1: 271 songs (most common)
+
+- 2: 165
+
+- 3: 37
+
+- 4: 8
+
+- 5: 1
+
+### Songs with Featured Artists
+
+```{r}
+country_clean|>
+  count(has_feature)|>
+  ggplot(aes(x=factor(has_feature), y=n))+
+  geom_col()+
+  labs(
+    title = "Country Songs with and without Featured Artists",
+    x = "Has Featured Artists",
+    y = "Number of Songs"
+  )
+
+
+```
+
+What graph shows:
+
+- The majority of country songs in data set do not have a featured artist
+
+- Roughly 440 songs have no featured artist listed
+
+- Around 40-45 songs have a featured artist
+
+- Collaborations make up a relatively small percentage of the 484 charting country songs
+
+### Songwriters Over Time
+
+```{r}
+
+#Calculate avg number of songwriters by year
+country_clean|>
+  group_by(entered_top_30_in)|>
+  summarise(avg_writers = mean(num_writers, na.rm=TRUE))
+
+
+```
+
+This shows that the average number of songwriters per country song generally increased form 2013 to 2019 (there still were some fluctuations between years)
+
+```{r}
+#Graph avg number of songwriters by year
+country_clean|>
+  group_by(entered_top_30_in)|>
+  summarise(avg_writers = mean(num_writers, na.rm = TRUE))|>
+  ggplot(aes(x=entered_top_30_in, y= avg_writers))+
+  geom_line()+
+  geom_point()+
+  labs(
+    title = "Average Number of Songwriters Over Time",
+    x = "Year",
+    y = "Average Number of Songwriters"
+  )
+```
+
+What the graph shows:
+
+- From 2013-2017, avg stayed pretty consistent around 3 songwriters per song
+
+- 2018 avg increased to around 3.21
+
+- 2019reached highest point at around 3.41
+
+Suggests popular country songs may have involved more writers toward the end of the decade.
+
+### Producers Over Time
+
+```{r}
+#Calc avg number of producers by year
+country_clean |>
+  group_by(entered_top_30_in) |>
+  summarise(
+    avg_producers = mean(num_producers, na.rm = TRUE)
+  ) |>
+  ggplot(aes(x = entered_top_30_in, y = avg_producers)) +
+  geom_line() +
+  geom_point() +
+  labs(
+    title = "Average Number of Producers Over Time",
+    x = "Year",
+    y = "Average Number of Producers"
+  )
+
+```
+
+What graph shows:
+
+- 2013: about 1.69 producers per song
+
+- 2014: Drops to around 1.45 (lowest avg)
+
+- 2015-2016: Stays close to 1.5 producers
+
+- 2017: Increases to about 1.73 (highest avg)
+
+- 2018-2019: Drops beck to around 1.58
+
+### Number of Songs per Year
+```{r}
+# Count how many songs entered the Top 30 each year
+country_clean |>
+  count(entered_top_30_in) |>
+  ggplot(aes(x = factor(entered_top_30_in), y = n)) +
+  geom_col() +
+  labs(
+    title = "Number of Country Songs by Year",
+    x = "Year",
+    y = "Number of Songs"
+  )
+
+```
+
+
+### Save Cleaned Dataset
+```{r}
+# Save cleaned dataset with newly created variables
+write_csv(country_clean, "country_clean.csv")
+#note does not include title_words_clean
+```
+
