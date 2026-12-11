@@ -484,9 +484,9 @@ country_final|>
   geom_point()+
   geom_line()+
   labs(
-    title = "Avg Chart Ranking by # of Songwriters",
+    title = "Average Chart Ranking by # of Songwriters",
     x= "Number of Songwriters",
-    y= "Avg Annua Chart Ranking"
+    y= "Average Annual Chart Ranking"
   )
 
 ```
