@@ -130,10 +130,6 @@ rf_split <- initial_split(
 train_rf <- training(rf_split)
 test_rf <- testing(rf_split)
 
-# Create validation folds
-folds_rf <- vfold_cv(
-  train_rf, v=5)
-
 # Create model
 mod_rf <-
   rand_forest(
