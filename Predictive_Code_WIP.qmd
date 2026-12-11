@@ -9,14 +9,23 @@ editor: visual
 ```{r}
 library(tidyverse)
 library(readr)
+library(tidymodels)
+library(rpart.plot)
+library(mosaicData)
+library(ranger)
+library(stringr)
 
-# import the cleaned dataset from the other file
+# Import the cleaned dataset from the other file
 country_data <- read_csv("country_final.csv")
+
+# Remove columns we don't need
+country_data <- country_data |>
+  select(-c(song, artist, featuring, entered_top_30_in, lyrics, writers, producer, rough_order, Artist, Title))
 
 
 set.seed(817)
 
-# the data includes the year the song peaked in the charts, but none of our variables are time dependent, so we will use a typical 60/20/20 training/validation/testing split
+# The data includes the year the song peaked in the charts, but none of our variables are time dependent, so we will use a typical 60/20/20 training/validation/testing split
 country_split <- initial_split(
   country_data,
   prop = 0.8
@@ -25,7 +34,7 @@ country_split <- initial_split(
 train <- training(country_split)
 test <- testing(country_split)
 
-# create folds for cross-validation
+# Create folds for cross-validation
 folds_country <- vfold_cv(
   train, v=5)
 ```
@@ -47,20 +56,128 @@ baseline_preds |>
 # since the rankings vary pretty equally from 1-100, using the mean ranking leads to a high RMSE
 ```
 
-**Model 1**
+**Linear Model 1 – Song Contributers**
 
 ```{r}
+# Create a model for all linear models
+mod_lin <- linear_reg() |>
+  set_engine("lm")
 
+# Create a workflow using variables to do with the # of song contributers
+wf_1 <- workflow() |>
+  add_formula(best_annual_rank ~ has_feature + num_writers + num_producers) |>
+  add_model(mod_lin)
+
+# Test workflow on folds for cross-validation
+cv_1 <- fit_resamples(wf_1,
+                      resamples = folds_country,
+                      metrics = metric_set(rmse))
+
+# Evaluate model metrics
+collect_metrics(cv_1, summarize = FALSE)
+collect_metrics(cv_1)
 ```
 
-**Model 2**
+**Linear Model 2 – Title Keywords**
 
 ```{r}
+# Create a workflow using variables to do with the title keywords
+wf_2 <- workflow() |>
+  add_formula(best_annual_rank ~ title_love + title_girl + title_tonight + title_drunk) |>
+  add_model(mod_lin)
 
+# Test workflow on folds for cross-validation
+cv_2 <- fit_resamples(wf_2,
+                      resamples = folds_country,
+                      metrics = metric_set(rmse))
+
+# Evaluate model metrics
+collect_metrics(cv_2, summarize = FALSE)
+collect_metrics(cv_2)
 ```
 
-**Model 3**
+**Linear Model 3 – All Predictors**
 
 ```{r}
+# Create a workflow using all variables
+wf_3 <- workflow() |>
+  add_formula(best_annual_rank ~ has_feature + num_writers + num_producers + title_love + title_girl + title_tonight + title_drunk) |>
+  add_model(mod_lin)
 
+# Test workflow on folds for cross-validation
+cv_3 <- fit_resamples(wf_3,
+                      resamples = folds_country,
+                      metrics = metric_set(rmse))
+
+# Evaluate model metrics
+collect_metrics(cv_3, summarize = FALSE)
+collect_metrics(cv_3)
+```
+
+#### Model 4 – Random Forest
+
+```{r}
+# Convert all TRUE/FALSE values into binary for ease of use
+country_rf <- country_final |>
+  mutate(across(c(has_feature, title_love, title_girl, title_tonight, title_drunk), as.numeric))
+
+# Split data into train/validate/test with new, binary data
+rf_split <- initial_split(
+  country_rf,
+  prop = 0.8
+)
+
+train_rf <- training(rf_split)
+test_rf <- testing(rf_split)
+
+# Create validation folds
+folds_rf <- vfold_cv(
+  train_rf, v=5)
+
+# Create model
+mod_rf <-
+  rand_forest(
+    trees = 500,
+    mtry = 3) |>
+  set_engine("ranger") |>
+  set_mode("regression") #Regression because our outcome is numerical
+
+# Create recipe
+recipe_rf <- recipe(best_annual_rank ~ has_feature + num_writers + num_producers + title_love + title_girl + title_tonight + title_drunk, data = train_rf)
+
+# Put model and recipe together for the workflow
+wf_rf <- workflow() |>
+  add_model(mod_rf) |>
+  add_recipe(recipe_rf)
+
+# Fit the workflow to training data
+fit_rf <- fit(wf_rf, train_rf)
+
+# Evalurate metrics on model
+preds_rf <- predict(fit_rf, train_rf) |>
+  bind_cols(train_rf)
+
+preds_rf |> rmse(truth = best_annual_rank, estimate = .pred)
+```
+
+#### Final Model – Test Data
+
+```{r}
+# The best performing model on the training data is the random forest, so I will be using that as the final model to use on the test set.
+
+# Apply baseline model to the testing data
+baseline_test_preds <- test |>
+  mutate(predicted = baseline_country)
+
+baseline_test_preds |>
+  rmse(truth = best_annual_rank,
+       estimate = predicted)
+
+
+# Apply the random forest to the testing data
+final_preds <-
+  predict(fit_rf, test_rf) |>
+  bind_cols(test_rf)
+
+final_preds |> rmse(truth = best_annual_rank, estimate = .pred)
 ```
