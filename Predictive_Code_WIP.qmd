@@ -4,17 +4,63 @@ format: typst
 editor: visual
 ---
 
+#### Splitting Training/Testing Data
+
 ```{r}
 library(tidyverse)
-library(httr2)
-library(jsonlite)
-library(lubridate)
-
-library(stringr)
 library(readr)
-library(janitor)
-country_charts <- read_csv("Country_Charts.csv")
 
-country_charts |>
-  clean_names()
+# import the cleaned dataset from the other file
+country_data <- read_csv("country_final.csv")
+
+
+set.seed(817)
+
+# the data includes the year the song peaked in the charts, but none of our variables are time dependent, so we will use a typical 60/20/20 training/validation/testing split
+country_split <- initial_split(
+  country_data,
+  prop = 0.8
+)
+
+train <- training(country_split)
+test <- testing(country_split)
+
+# create folds for cross-validation
+folds_country <- vfold_cv(
+  train, v=5)
+```
+
+#### Creating a Baseline Model
+
+```{r}
+# using the average best rank as a prediction
+baseline_country <- mean(country_final$best_annual_rank)
+baseline_country
+
+baseline_preds <- train |>
+  mutate(predicted = baseline_country)
+
+baseline_preds |>
+  rmse(truth = best_annual_rank,
+       estimate = predicted)
+
+# since the rankings vary pretty equally from 1-100, using the mean ranking leads to a high RMSE
+```
+
+**Model 1**
+
+```{r}
+
+```
+
+**Model 2**
+
+```{r}
+
+```
+
+**Model 3**
+
+```{r}
+
 ```
