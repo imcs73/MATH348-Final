@@ -16,7 +16,7 @@ library(ranger)
 library(stringr)
 
 # Import the cleaned dataset from the other file
-country_data <- read_csv("country_final.csv")
+country_data <- read_csv("datasets/country_final.csv")
 
 # Remove columns we don't need
 country_data <- country_data |>

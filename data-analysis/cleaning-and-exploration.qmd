@@ -20,7 +20,7 @@ top_primary_writers = read_csv("https://raw.githubusercontent.com/rfordatascienc
 top_producers = read_csv("https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-08-25/top_producers.csv")
 
 #Load Billboard country chart rankings
-country_charts <- read_csv("Country_Charts.csv")
+country_charts <- read_csv("datasets/Country_Charts.csv")
 
 # Look at the first 10 songs
 country_charts |>

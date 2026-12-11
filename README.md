@@ -8,16 +8,16 @@ For our final project, we decided to create a model that predicts songs' perform
 
 #### Repository Organization
 
-- Datasets
-
-  - Country_Charts: Data imported from Playback.fm
-
-  - country_clean: Adding variables to the TidyTuesday dataset
-
-  - country_final: Combining TidyTuesday and charts data
-
-- Data Analysis
+- *Data Analysis*
 
   - Cleaning and Exploration: Combining TidyTuesday and chart data, creating additional variables, and exploring trends in the data
 
   - Predictive Models: Building 4 models from the training set, evaluation metrics, and the final model used on testing data
+
+  - *Datasets*
+
+    - Country_Charts: Data imported from Playback.fm
+
+    - country_clean: Adding variables to the TidyTuesday dataset
+
+    - country_final: Combining TidyTuesday and charts data
