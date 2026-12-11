@@ -56,7 +56,7 @@ baseline_preds |>
 # since the rankings vary pretty equally from 1-100, using the mean ranking leads to a high RMSE
 ```
 
-**Linear Model 1 – Song Contributers**
+**Linear Model 1 – Song Contributors**
 
 ```{r}
 # Create a model for all linear models
