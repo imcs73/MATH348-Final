@@ -26,11 +26,11 @@ country_charts <- read_csv("Country_Charts.csv")
 country_charts |>
   head(10)
 
-# Check the years included
+# Check the distribution of years included
 country_charts |>
   count(Year)
 
-# Check the ranking values
+# Check the distribution of ranking values
 country_charts |>
   count(`No.`, sort = TRUE)
 
@@ -64,9 +64,9 @@ country_lyrics |>
 #Create variables for featured artists, writers, and producers
 country_clean<-country_lyrics|>
   mutate(
-    has_feature = !is.na(featuring),
-    num_writers = str_count(writers, ",")+1,    #counts commas plus one in writers column
-    num_producers = str_count(producer, ",")+1
+    has_feature = !is.na(featuring),     #binary, whether or not there is a feature on the song
+    num_writers = str_count(writers, ",")+1,    #counts commas plus one in writers column for the number of writers
+    num_producers = str_count(producer, ",")+1     # number of producers
   )
 
 # Creating TRUE/FALSE variables for common title words
@@ -132,7 +132,7 @@ head(title_words_clean, 15)
 
 ### Preparing Datasets for Joining
 
-### Clean Song Titles and Artist Names
+#### Clean Song Titles and Artist Names
 
 ```{r}
 #Look at Billboard song titles and artists
@@ -180,7 +180,7 @@ country_charts <- country_charts |>
 
 ```
 
-####Match Songs between Datasets
+#### Match Songs between Datasets
 
 ```{r}
 ##Checking how many songs match
@@ -474,7 +474,7 @@ country_clean |>
 ### Songwriter and Chart Rankings
 
 ```{r}
-#Compare avg chart ranking by numver of songwriters
+#Compare avg chart ranking by number of songwriters
 country_final|>
   group_by(num_writers)|>
   summarise(
@@ -499,7 +499,7 @@ What graph shows:
 
 - The song with 14 writers has an annual ranking around 72
 
-- There is not a obvious consistent relationship btwn number of songwriters and chart rannking
+- There is not a obvious consistent relationship between number of songwriters and chart ranking
 
 - NOTE: lower numbers mean better rankings
 
@@ -524,7 +524,7 @@ country_final |>
 
 ```
 
-This graph shows that shongs with 1 or 2 producers tend to have a better avg annual chart ranking than songs with 3+.
+This graph shows that songs with 1 or 2 producers tend to have a better avg annual chart ranking than songs with 3+.
 
 ### Featured artists and chart rankings
 
